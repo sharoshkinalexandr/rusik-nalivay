@@ -2005,13 +2005,17 @@ function prepareCardForDisplay(card, preferredPlayer) {
   const availablePlayers = getSelectedPlayerObjects();
   const isHardModeCard = card && (card.type === "hard_mode" || card.sourceMode === "hard_mode");
   let displayText = String(card && card.text || "")
-    .replace(/Выбери игрока/gi, "Выбери {randomPlayer.acc}")
+    .replace(/Выбери человека и скажи ему/gi, "Выбери {randomPlayer.acc} и скажи {randomPlayer.dat}")
     .replace(/Выбери одного человека/gi, "Выбери {randomPlayer.acc}")
+    .replace(/Выбери игрока/gi, "Выбери {randomPlayer.acc}")
     .replace(/Выбери человека/gi, "Выбери {randomPlayer.acc}")
-    .replace(/Компания выбирает тебе человека/gi, "тебе выпадает {randomPlayer.acc}")
-    .replace(/Компания выбирает одного человека/gi, "тебе выпадает {randomPlayer.acc}")
+    .replace(/Компания выбирает тебе человека/gi, "Второй участник: {randomPlayer.nom}.")
+    .replace(/Компания выбирает одного человека/gi, "Второй участник: {randomPlayer.nom}.")
     .replace(/выбранным игроком/gi, "{randomPlayer.inst}")
-    .replace(/выбранного человека/gi, "{randomPlayer.gen}")
+    .replace(/выбранного человека/gi, "{randomPlayer.acc}")
+    .replace(/поцеловать его/gi, "поцеловать {randomPlayer.acc}")
+    .replace(/скажи ему/gi, "скажи {randomPlayer.dat}")
+    .replace(/с ним/gi, "с {randomPlayer.inst}")
     .replace(/человека справа/gi, "{randomPlayer.gen}");
 
   if (isHardModeCard) {
