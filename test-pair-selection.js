@@ -77,7 +77,7 @@ for (const category of Object.keys(result.counts)) {
     `${category} selection ratio ${ratio.toFixed(3)} differs from expected ${expected}`);
 }
 
-assert.deepEqual(result.femaleOnlyGender, ["female", "female"],
+assert.equal(result.femaleOnlyGender.join(","), "female,female",
   "a card explicitly requiring two women must choose two women when available");
 assert.equal(result.pairCard.isPairTask, true, "pair wording without placeholders must be recognized");
 assert.equal(result.pairCard.activeParticipants.length, 2, "both pair participants must be assigned");
