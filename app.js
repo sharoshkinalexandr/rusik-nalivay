@@ -1,5 +1,6 @@
 const SCREENS = {
   START: "start",
+  CHOICE: "choice",
   PLAYERS: "players",
   GAME: "game",
   PENALTY: "penalty",
@@ -13,6 +14,7 @@ const STORAGE_KEYS = {
   hardStage: "hardStage",
   selectedPlayers: "selectedPlayers",
   customPlayers: "customPlayers",
+  playerPairs: "playerPairs",
   selectedGameMode: "selectedGameMode",
   customGameModeTypes: "customGameModeTypes",
   activePlayerTurnIndex: "activePlayerTurnIndex",
@@ -30,7 +32,7 @@ const EXPECTED_CARD_COUNTS = {
   chaos: 15,
   hard_mode: 60
 };
-const CARD_TYPES = ["action", "truth", "never", "mini_game", "chaos"];
+const CARD_TYPES = ["action", "truth", "never", "mini_game", "chaos", "hard_mode"];
 const DEFAULT_CUSTOM_GAME_MODE_TYPES = ["action", "truth", "never", "mini_game"];
 const GAME_MODE_ORDER = [
   "all",
@@ -59,7 +61,7 @@ const GAME_MODES = {
   truth_or_action: {
     id: "truth_or_action",
     title: "Правда или действие",
-    description: "Только правда и действия.",
+    description: "Сначала выбери: вопрос из «Правды» или случайное задание из «Жёсткого режима».",
     cardTypes: ["action", "truth"],
     weights: {
       action: 60,
@@ -87,7 +89,7 @@ const GAME_MODES = {
   mini_games_only: {
     id: "mini_games_only",
     title: "Мини-игры",
-    description: "Только мини-игры для компании.",
+    description: "Пошлые командные раунды, в которых участвует каждый игрок.",
     cardTypes: ["mini_game"],
     weights: {
       mini_game: 100
@@ -122,7 +124,8 @@ const CARD_TYPE_OPTIONS = [
   { type: "truth", title: "Правда" },
   { type: "never", title: "Я никогда не..." },
   { type: "mini_game", title: "Мини-игры" },
-  { type: "chaos", title: "Хаос" }
+  { type: "chaos", title: "Хаос" },
+  { type: "hard_mode", title: "Жёсткий режим" }
 ];
 const TIMER_SOUND_FILE = "./sounds/timer-end.mp3";
 const TIMER_END_VIBRATION = [300, 150, 300, 150, 500];
@@ -150,6 +153,7 @@ let state = {
   usedChaosCards: [],
   hardStage: 1,
   selectedPlayers: [],
+  playerPairs: [],
   selectedGameMode: "all",
   customGameModeTypes: [...DEFAULT_CUSTOM_GAME_MODE_TYPES],
   activePlayerTurnIndex: 0,
@@ -248,17 +252,21 @@ function renderPlayersScreen() {
 
   refreshPlayers(false);
   const savedPlayers = new Set(getSelectedPlayers());
-  const playerItems = getAllPlayers().map((player) => `
-    <div class="player-option">
-      <label class="player-check">
-        <input type="checkbox" name="player" value="${escapeHtml(player.id)}" ${savedPlayers.has(player.id) ? "checked" : ""}>
-        <span>${escapeHtml(player.nom)}</span>
-      </label>
-      ${player.isCustom ? `
-        <button class="remove-player-button" type="button" data-player-id="${escapeHtml(player.id)}">Удалить</button>
-      ` : ""}
-    </div>
-  `).join("");
+  const playerItems = getAllPlayers().map((player) => {
+    const initial = String(player.nom || "?").trim().charAt(0).toUpperCase();
+    const isFemale = player.gender === "female";
+    const genderSymbol = isFemale ? "♀" : "♂";
+    return '<div class="player-option">' +
+      '<label class="player-check">' +
+        '<input type="checkbox" name="player" value="' + escapeHtml(player.id) + '" ' + (savedPlayers.has(player.id) ? "checked" : "") + '>' +
+        '<span class="player-avatar ' + (isFemale ? "female" : "male") + '" aria-hidden="true">' +
+          '<span class="player-avatar-initial">' + escapeHtml(initial) + '</span>' +
+          '<span class="player-avatar-symbol">' + genderSymbol + '</span>' +
+        '</span>' +
+        '<span class="player-name">' + escapeHtml(player.nom) + '</span>' +
+      '</label>' +
+    '</div>';
+  }).join("");
 
   app.innerHTML = `
     <section class="screen">
@@ -278,7 +286,12 @@ function renderPlayersScreen() {
         </select>
         <button id="add-custom-player-button" class="secondary" type="button">Добавить</button>
         <p id="custom-player-message" class="custom-player-message"></p>
-        <button id="reset-custom-players-button" class="ghost" type="button">Сбросить добавленных игроков</button>
+        <p class="player-storage-note">Добавленные игроки сохраняются на этом устройстве, пока не очищены данные сайта.</p>
+      </div>
+      <div class="pair-setup-box">
+        <h3>Закрепить пары</h3>
+        <p>Пары будут чаще выпадать друг другу в заданиях, где нужно выбрать партнёра.</p>
+        <div id="pair-setup-content">${renderPlayerPairsSetup()}</div>
       </div>
       ${renderGameModeSelector()}
       <p class="hint" id="playersHint">Выберите минимум двух игроков</p>
@@ -300,6 +313,7 @@ function renderPlayersScreen() {
   const modeRadios = [...document.querySelectorAll("input[name='game-mode']")];
   const customModeOptions = document.getElementById("custom-mode-options");
   const customTypeCheckboxes = [...document.querySelectorAll("input[name='custom-game-type']")];
+  const pairSetupContent = document.getElementById("pair-setup-content");
 
   function syncSetupState() {
     const selected = checkboxes.filter((box) => box.checked).map((box) => box.value);
@@ -308,6 +322,9 @@ function renderPlayersScreen() {
     const selectedCustomTypes = customTypeCheckboxes.filter((box) => box.checked).map((box) => box.value);
 
     saveSelectedPlayers(selected);
+    const selectedIds = new Set(selected);
+    savePlayerPairs(getPlayerPairs().filter((pair) => selectedIds.has(pair.firstId) && selectedIds.has(pair.secondId)));
+    pairSetupContent.innerHTML = renderPlayerPairsSetup();
     saveCustomGameModeTypes(selectedCustomTypes);
     playerCount.textContent = `${selected.length} выбрано`;
 
@@ -347,10 +364,7 @@ function renderPlayersScreen() {
     syncSetupState();
   });
   document.getElementById("add-custom-player-button").addEventListener("click", addCustomPlayer);
-  document.getElementById("reset-custom-players-button").addEventListener("click", resetCustomPlayers);
-  document.querySelectorAll(".remove-player-button").forEach((button) => {
-    button.addEventListener("click", () => removeCustomPlayer(button.dataset.playerId));
-  });
+  pairSetupContent.addEventListener("click", handlePlayerPairSetupClick);
   customNameInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -374,6 +388,197 @@ function renderPlayersScreen() {
   syncSetupState();
 }
 
+function renderPlayerPairsSetup() {
+  const selectedPlayers = getSelectedPlayerObjects();
+  const pairs = getActivePlayerPairs();
+  const pairedIds = new Set(pairs.flatMap((pair) => [pair.firstId, pair.secondId]));
+  const availablePlayers = selectedPlayers.filter((player) => !pairedIds.has(player.id));
+
+  let controls = "";
+  if (availablePlayers.length >= 2) {
+    const firstOptions = availablePlayers.map((player, index) => (
+      '<option value="' + escapeHtml(player.id) + '"' + (index === 0 ? " selected" : "") + '>' +
+      escapeHtml(player.nom) + "</option>"
+    )).join("");
+    const secondOptions = availablePlayers.map((player, index) => (
+      '<option value="' + escapeHtml(player.id) + '"' + (index === 1 ? " selected" : "") + '>' +
+      escapeHtml(player.nom) + "</option>"
+    )).join("");
+    controls =
+      '<div class="pair-setup-controls">' +
+        '<label>Первый игрок<select id="pair-player-one">' + firstOptions + "</select></label>" +
+        '<label>Второй игрок<select id="pair-player-two">' + secondOptions + "</select></label>" +
+      "</div>" +
+      '<button class="secondary pair-add-button" type="button" data-pair-action="add">Закрепить пару</button>';
+  } else if (selectedPlayers.length < 2) {
+    controls = '<p class="pair-setup-hint">Сначала выберите минимум двух игроков.</p>';
+  } else if (availablePlayers.length === 1) {
+    controls = '<p class="pair-setup-hint">Остался один свободный игрок. Для новой пары нужен ещё один участник.</p>';
+  } else {
+    controls = '<p class="pair-setup-hint">Все выбранные игроки уже объединены в пары.</p>';
+  }
+
+  const pairItems = pairs.map((pair) => {
+    const first = getPlayerByReference(pair.firstId);
+    const second = getPlayerByReference(pair.secondId);
+    if (!first || !second) return "";
+    return (
+      '<div class="player-pair-item">' +
+        "<strong>" + escapeHtml(first.nom) + " + " + escapeHtml(second.nom) + "</strong>" +
+        '<button class="remove-player-button" type="button" data-pair-action="remove" data-first-id="' +
+        escapeHtml(pair.firstId) + '" data-second-id="' + escapeHtml(pair.secondId) + '">Убрать</button>' +
+      "</div>"
+    );
+  }).join("");
+
+  const list = pairs.length
+    ? '<div class="player-pairs-list">' + pairItems + "</div>"
+    : '<p class="pair-setup-hint">Пока пары не закреплены.</p>';
+
+  return controls + list;
+}
+
+function handlePlayerPairSetupClick(event) {
+  const button = event.target && event.target.closest
+    ? event.target.closest("[data-pair-action]")
+    : null;
+  if (!button) return;
+
+  const pairs = getPlayerPairs();
+  if (button.dataset.pairAction === "add") {
+    const firstId = document.getElementById("pair-player-one")?.value || "";
+    const secondId = document.getElementById("pair-player-two")?.value || "";
+    if (!firstId || !secondId || firstId === secondId) return;
+    savePlayerPairs(pairs.concat([{ firstId, secondId }]));
+  } else if (button.dataset.pairAction === "remove") {
+    const firstId = button.dataset.firstId;
+    const secondId = button.dataset.secondId;
+    savePlayerPairs(pairs.filter((pair) => !(
+      (pair.firstId === firstId && pair.secondId === secondId) ||
+      (pair.firstId === secondId && pair.secondId === firstId)
+    )));
+  }
+
+  const container = document.getElementById("pair-setup-content");
+  if (container) container.innerHTML = renderPlayerPairsSetup();
+}
+
+function normalizePlayerPairs(pairs) {
+  if (!Array.isArray(pairs)) return [];
+
+  const validIds = new Set(getAllPlayers().map((player) => player.id));
+  const pairedIds = new Set();
+  const normalized = [];
+
+  pairs.forEach((pair) => {
+    const firstId = String(pair && (pair.firstId || pair[0]) || "").trim();
+    const secondId = String(pair && (pair.secondId || pair[1]) || "").trim();
+    if (!firstId || !secondId || firstId === secondId) return;
+    if (!validIds.has(firstId) || !validIds.has(secondId)) return;
+    if (pairedIds.has(firstId) || pairedIds.has(secondId)) return;
+    pairedIds.add(firstId);
+    pairedIds.add(secondId);
+    normalized.push({ firstId, secondId });
+  });
+
+  return normalized;
+}
+
+function getPlayerPairs() {
+  return normalizePlayerPairs(state.playerPairs);
+}
+
+function getActivePlayerPairs() {
+  const selectedIds = new Set(getSelectedPlayers());
+  return getPlayerPairs().filter((pair) => (
+    selectedIds.has(pair.firstId) && selectedIds.has(pair.secondId)
+  ));
+}
+
+function savePlayerPairs(pairs) {
+  state.playerPairs = normalizePlayerPairs(pairs);
+  saveGameState();
+}
+
+function renderTruthOrActionChoiceScreen(activePlayer) {
+  closeMenu();
+  pauseTimer();
+  currentScreen = SCREENS.CHOICE;
+  currentCard = null;
+  currentPenaltyCard = null;
+
+  const shown = getCurrentModeUsedCardsCount();
+  const total = getCurrentModeTotalCards();
+  app.innerHTML =
+    '<section class="screen">' +
+      '<div class="topline">' +
+        '<span>Игра: Правда или действие</span>' +
+        '<button class="ghost" id="menuButton" type="button">Меню</button>' +
+      "</div>" +
+      '<article class="card-shell">' +
+        '<div class="stats-grid">' +
+          '<div class="stat"><span>Карточки режима</span><strong>' + shown + " / " + total + "</strong></div>" +
+          '<div class="stat"><span>Сейчас ходит</span><strong>' + escapeHtml(activePlayer.nom) + "</strong></div>" +
+        "</div>" +
+        '<div><div class="card-type">Твой выбор</div>' +
+          '<h1 class="card-title">Правда или действие?</h1>' +
+          '<p class="card-text">Выбери сам: откровенный вопрос или случайное задание из «Жёсткого режима».</p>' +
+        "</div>" +
+      "</article>" +
+      '<div class="button-row two">' +
+        '<button class="secondary" id="truthChoiceButton" type="button">Правда</button>' +
+        '<button class="primary" id="actionChoiceButton" type="button">Действие</button>' +
+      "</div>" +
+    "</section>";
+
+  document.getElementById("truthChoiceButton").addEventListener("click", () => {
+    showTruthOrActionCard("truth", activePlayer);
+  });
+  document.getElementById("actionChoiceButton").addEventListener("click", () => {
+    showTruthOrActionCard("action", activePlayer);
+  });
+  document.getElementById("menuButton").addEventListener("click", () => {
+    menuConfirmReset = false;
+    renderMenu();
+  });
+}
+
+function pickTruthOrActionCard(choice) {
+  const sourceCards = choice === "truth"
+    ? (GAME_CARDS.truth || [])
+    : (GAME_CARDS.hard_mode || []).filter((card) => card.kind === "action");
+
+  if (!sourceCards.length) return null;
+
+  const sourceIds = new Set(sourceCards.map((card) => card.id));
+  let available = sourceCards.filter((card) => !getUsedCards().includes(card.id));
+
+  if (!available.length) {
+    state.usedCards = getUsedCards().filter((cardId) => !sourceIds.has(cardId));
+    saveGameState();
+    available = [...sourceCards];
+  }
+
+  const picked = pickRandom(available);
+  if (!picked) return null;
+
+  return choice === "action"
+    ? { ...picked, type: "action", kind: "action", stage: null, sourceMode: "hard_mode" }
+    : picked;
+}
+
+function showTruthOrActionCard(choice, activePlayer) {
+  const rawCard = pickTruthOrActionCard(choice);
+  if (!rawCard) {
+    renderFinishedScreen();
+    return;
+  }
+
+  const card = prepareCardForDisplay(rawCard, activePlayer);
+  markCardAsUsed(card);
+  renderGameScreen(card);
+}
+
 function renderGameScreen(card) {
   closeMenu();
   currentScreen = SCREENS.GAME;
@@ -392,7 +597,7 @@ function renderGameScreen(card) {
     : (CARD_TYPE_LABELS[card.type] || card.type);
   const stageLabel = card.stage
     ? ` · Ступень ${card.stage}: ${getHardStageName(card.stage)}`
-    : "";
+    : (card.sourceMode === "hard_mode" ? " · Жёсткая колода" : "");
 
   app.innerHTML = `
     <section class="screen">
@@ -835,6 +1040,7 @@ function refreshPlayers(shouldRender = true) {
   const existingIds = new Set(PLAYERS.map((player) => player.id));
   state.selectedPlayers = normalizeSelectedPlayers(state.selectedPlayers)
     .filter((playerId) => existingIds.has(playerId));
+  state.playerPairs = normalizePlayerPairs(state.playerPairs);
   normalizeActivePlayerTurnIndex(false);
   saveGameState();
 
@@ -1037,9 +1243,23 @@ function selectPartnerForActivePlayer(activePlayer, availablePlayers) {
   if (!active) {
     return getRandomArrayItem(players) || null;
   }
-
   if (!players.length) {
     return active;
+  }
+
+  const fixedPair = getPlayerPairs().find((pair) => (
+    (pair.firstId === active.id && players.some((player) => player.id === pair.secondId)) ||
+    (pair.secondId === active.id && players.some((player) => player.id === pair.firstId))
+  ));
+  if (fixedPair) {
+    const partnerId = fixedPair.firstId === active.id ? fixedPair.secondId : fixedPair.firstId;
+    const fixedPartner = players.find((player) => player.id === partnerId);
+    if (fixedPartner && active.gender === "female" && fixedPartner.gender === "female") {
+      return fixedPartner;
+    }
+    if (fixedPartner && Math.random() < 0.85) {
+      return fixedPartner;
+    }
   }
 
   const allowRareLeraMalePair = Math.random() < 0.01;
@@ -1047,9 +1267,7 @@ function selectPartnerForActivePlayer(activePlayer, availablePlayers) {
     isPairAllowedByLeraRule(active, candidate, allowRareLeraMalePair)
   ));
 
-  if (!candidates.length) {
-    candidates = players;
-  }
+  if (!candidates.length) candidates = players;
 
   const femaleCandidates = candidates.filter((candidate) => candidate.gender === "female");
   const maleCandidates = candidates.filter((candidate) => candidate.gender === "male");
@@ -1060,11 +1278,7 @@ function selectPartnerForActivePlayer(activePlayer, availablePlayers) {
         ? getRandomArrayItem(maleCandidates)
         : getRandomArrayItem(femaleCandidates);
     }
-
-    if (femaleCandidates.length > 0) {
-      return getRandomArrayItem(femaleCandidates);
-    }
-
+    if (femaleCandidates.length > 0) return getRandomArrayItem(femaleCandidates);
     return getRandomArrayItem(maleCandidates) || getRandomArrayItem(candidates) || active;
   }
 
@@ -1074,11 +1288,7 @@ function selectPartnerForActivePlayer(activePlayer, availablePlayers) {
         ? getRandomArrayItem(femaleCandidates)
         : getRandomArrayItem(maleCandidates);
     }
-
-    if (femaleCandidates.length > 0) {
-      return getRandomArrayItem(femaleCandidates);
-    }
-
+    if (femaleCandidates.length > 0) return getRandomArrayItem(femaleCandidates);
     return getRandomArrayItem(maleCandidates) || getRandomArrayItem(candidates) || active;
   }
 
@@ -1318,7 +1528,7 @@ function getAvailableCards(type) {
   const used = getUsedCards();
   const cards = GAME_CARDS[type] || [];
 
-  if (type === "hard_mode") {
+  if (type === "hard_mode" && getActiveGameMode().id === "hard_mode") {
     return cards.filter((card) => card.stage === getHardStage() && !used.includes(card.id));
   }
   return cards.filter((card) => !used.includes(card.id));
@@ -1363,12 +1573,21 @@ function getCurrentModeCardIds() {
   const mode = getActiveGameMode();
   const activeCardIds = new Set();
 
-  if (mode.id === "hard_mode") {
+  if (mode.id === "truth_or_action") {
+    (GAME_CARDS.truth || []).forEach((card) => activeCardIds.add(card.id));
     (GAME_CARDS.hard_mode || [])
-      .filter(card => card.stage === getHardStage())
-      .forEach(card => activeCardIds.add(card.id));
+      .filter((card) => card.kind === "action")
+      .forEach((card) => activeCardIds.add(card.id));
     return activeCardIds;
   }
+
+  if (mode.id === "hard_mode") {
+    (GAME_CARDS.hard_mode || [])
+      .filter((card) => card.stage === getHardStage())
+      .forEach((card) => activeCardIds.add(card.id));
+    return activeCardIds;
+  }
+
   mode.cardTypes.forEach((type) => {
     const cards = GAME_CARDS[type] || [];
     cards.forEach((card) => activeCardIds.add(card.id));
@@ -1386,15 +1605,25 @@ function showNextCard() {
     return;
   }
 
-  if (getActiveGameMode().cardTypes.length === 0) {
+  const activeMode = getActiveGameMode();
+  if (activeMode.cardTypes.length === 0) {
     renderPlayersScreen();
     return;
   }
 
-  const rawCard = pickNextCard();
+  if (activeMode.id === "truth_or_action") {
+    const activePlayer = getNextActivePlayer();
+    if (!activePlayer) {
+      renderPlayersScreen();
+      return;
+    }
+    renderTruthOrActionChoiceScreen(activePlayer);
+    return;
+  }
 
+  const rawCard = pickNextCard();
   if (!rawCard) {
-    if (getActiveGameMode().id === "hard_mode" && getHardStage() < 5) {
+    if (activeMode.id === "hard_mode" && getHardStage() < 5) {
       renderHardStageCompleteScreen();
     } else {
       renderFinishedScreen();
@@ -1403,7 +1632,6 @@ function showNextCard() {
   }
 
   const activePlayer = getNextActivePlayer();
-
   if (!activePlayer) {
     renderPlayersScreen();
     return;
@@ -1572,6 +1800,7 @@ function saveGameState() {
   writeStorage(STORAGE_KEYS.usedChaosCards, state.usedChaosCards);
   writeStorage(STORAGE_KEYS.hardStage, getHardStage());
   writeStorage(STORAGE_KEYS.selectedPlayers, state.selectedPlayers);
+  writeStorage(STORAGE_KEYS.playerPairs, normalizePlayerPairs(state.playerPairs));
   writeStorage(STORAGE_KEYS.activePlayerTurnIndex, getActivePlayerTurnIndex());
   try {
     localStorage.setItem(STORAGE_KEYS.selectedGameMode, getSelectedGameMode());
@@ -1601,6 +1830,7 @@ function getHardStageName(stage = getHardStage()) {
 
 function loadGameState() {
   const selectedPlayers = normalizeSelectedPlayers(readStorage(STORAGE_KEYS.selectedPlayers, []));
+  const playerPairs = normalizePlayerPairs(readStorage(STORAGE_KEYS.playerPairs, []));
   const selectedGameMode = getSavedSelectedGameMode();
   const customGameModeTypes = getSavedCustomGameModeTypes();
   const activePlayerTurnIndex = loadActivePlayerTurnIndex();
@@ -1612,6 +1842,7 @@ function loadGameState() {
       usedCards: [],
       usedChaosCards: [],
       selectedPlayers,
+      playerPairs,
       selectedGameMode,
       customGameModeTypes,
       activePlayerTurnIndex,
@@ -1627,6 +1858,7 @@ function loadGameState() {
     usedCards: readStorage(STORAGE_KEYS.usedCards, []),
     usedChaosCards: readStorage(STORAGE_KEYS.usedChaosCards, []),
     selectedPlayers,
+    playerPairs,
     selectedGameMode,
     customGameModeTypes,
     activePlayerTurnIndex,
@@ -1769,8 +2001,12 @@ function registerServiceWorker() {
 
 function prepareCardForDisplay(card, preferredPlayer) {
   const availablePlayers = getSelectedPlayerObjects();
+  const displayText = card && (card.type === "hard_mode" || card.sourceMode === "hard_mode")
+    ? String(card.text || "").replace(/Выбери игрока/gi, "Выбери {randomPlayer.acc}")
+    : card.text;
+  const templateCard = { ...card, text: displayText };
   const activePlayer = getPlayerByReference(preferredPlayer) || getRandomPlayer(availablePlayers);
-  const randomPlayer = cardNeedsPair(card)
+  const randomPlayer = cardNeedsPair(templateCard)
     ? selectPartnerForActivePlayer(activePlayer, availablePlayers)
     : getRandomOtherPlayer(activePlayer, availablePlayers);
 
@@ -1778,7 +2014,7 @@ function prepareCardForDisplay(card, preferredPlayer) {
   currentPlayer = activePlayer;
   currentRandomPlayer = randomPlayer;
   currentRandomPlayer2 = randomPlayer2;
-  const resolvedText = resolveCardTemplate(card.text, {
+  const resolvedText = resolveCardTemplate(displayText, {
     player: getPlayerForms(activePlayer),
     randomPlayer: getPlayerForms(randomPlayer),
     randomPlayer2: getPlayerForms(randomPlayer2)
@@ -1891,6 +2127,12 @@ function getRemainingMainCardsCount() {
 
 function getCurrentModeTotalCards() {
   const mode = getActiveGameMode();
+
+  if (mode.id === "truth_or_action") {
+    const truthCount = (GAME_CARDS.truth || []).length;
+    const actionCount = (GAME_CARDS.hard_mode || []).filter((card) => card.kind === "action").length;
+    return truthCount + actionCount;
+  }
 
   if (mode.id === "hard_mode") {
     return (GAME_CARDS.hard_mode || []).filter(card => card.stage === getHardStage()).length;
