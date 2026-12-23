@@ -252,21 +252,14 @@ function renderPlayersScreen() {
 
   refreshPlayers(false);
   const savedPlayers = new Set(getSelectedPlayers());
-  const playerItems = getAllPlayers().map((player) => {
-    const initial = String(player.nom || "?").trim().charAt(0).toUpperCase();
-    const isFemale = player.gender === "female";
-    const genderSymbol = isFemale ? "♀" : "♂";
-    return '<div class="player-option">' +
+  const playerItems = getAllPlayers().map((player) => (
+    '<div class="player-option">' +
       '<label class="player-check">' +
         '<input type="checkbox" name="player" value="' + escapeHtml(player.id) + '" ' + (savedPlayers.has(player.id) ? "checked" : "") + '>' +
-        '<span class="player-avatar ' + (isFemale ? "female" : "male") + '" aria-hidden="true">' +
-          '<span class="player-avatar-initial">' + escapeHtml(initial) + '</span>' +
-          '<span class="player-avatar-symbol">' + genderSymbol + '</span>' +
-        '</span>' +
         '<span class="player-name">' + escapeHtml(player.nom) + '</span>' +
       '</label>' +
-    '</div>';
-  }).join("");
+    '</div>'
+  )).join("");
 
   app.innerHTML = `
     <section class="screen">
