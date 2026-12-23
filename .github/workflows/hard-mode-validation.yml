@@ -28,5 +28,7 @@ jobs:
           node --check hard-mode.js
       - name: Test Hard Mode deck
         run: node test-hard-mode.js
+      - name: Test pair selection and participant display
+        run: node test-pair-selection.js
       - name: Verify integration
         run: node verify-hard-mode-integration.js
