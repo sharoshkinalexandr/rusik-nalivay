@@ -1291,65 +1291,6 @@ function isPairAllowedByLeraRule(first, second, allowRareLeraMalePair) {
   return allowRareLeraMalePair;
 }
 
-function selectPartnerForActivePlayer(activePlayer, availablePlayers) {
-  const active = getPlayerByReference(activePlayer);
-  const players = (Array.isArray(availablePlayers) ? availablePlayers : getSelectedPlayerObjects())
-    .filter((player) => player && (!active || player.id !== active.id));
-
-  if (!active) {
-    return getRandomArrayItem(players) || null;
-  }
-  if (!players.length) {
-    return active;
-  }
-
-  const fixedPair = getPlayerPairs().find((pair) => (
-    (pair.firstId === active.id && players.some((player) => player.id === pair.secondId)) ||
-    (pair.secondId === active.id && players.some((player) => player.id === pair.firstId))
-  ));
-  if (fixedPair) {
-    const partnerId = fixedPair.firstId === active.id ? fixedPair.secondId : fixedPair.firstId;
-    const fixedPartner = players.find((player) => player.id === partnerId);
-    if (fixedPartner && active.gender === "female" && fixedPartner.gender === "female") {
-      return fixedPartner;
-    }
-    if (fixedPartner && Math.random() < 0.85) {
-      return fixedPartner;
-    }
-  }
-
-  const allowRareLeraMalePair = Math.random() < 0.01;
-  let candidates = players.filter((candidate) => (
-    isPairAllowedByLeraRule(active, candidate, allowRareLeraMalePair)
-  ));
-
-  if (!candidates.length) candidates = players;
-
-  const femaleCandidates = candidates.filter((candidate) => candidate.gender === "female");
-  const maleCandidates = candidates.filter((candidate) => candidate.gender === "male");
-
-  if (active.gender === "male") {
-    if (femaleCandidates.length > 0 && maleCandidates.length > 0) {
-      return Math.random() < 0.10
-        ? getRandomArrayItem(maleCandidates)
-        : getRandomArrayItem(femaleCandidates);
-    }
-    if (femaleCandidates.length > 0) return getRandomArrayItem(femaleCandidates);
-    return getRandomArrayItem(maleCandidates) || getRandomArrayItem(candidates) || active;
-  }
-
-  if (active.gender === "female") {
-    if (femaleCandidates.length > 0 && maleCandidates.length > 0) {
-      return Math.random() < 0.70
-        ? getRandomArrayItem(femaleCandidates)
-        : getRandomArrayItem(maleCandidates);
-    }
-    if (femaleCandidates.length > 0) return getRandomArrayItem(femaleCandidates);
-    return getRandomArrayItem(maleCandidates) || getRandomArrayItem(candidates) || active;
-  }
-
-  return getRandomArrayItem(candidates) || active;
-}
 
 function getWeightedRandomCategory(items) {
   if (!Array.isArray(items) || !items.length) {
