@@ -411,6 +411,8 @@ function renderPlayerPairsSetup() {
       '<button class="secondary pair-add-button" type="button" data-pair-action="add">Закрепить пару</button>';
   } else if (selectedPlayers.length < 2) {
     controls = '<p class="pair-setup-hint">Сначала выберите минимум двух игроков.</p>';
+  } else if (availablePlayers.length === 1) {
+    controls = '<p class="pair-setup-hint">Остался один свободный игрок. Для новой пары нужен ещё один участник.</p>';
   } else {
     controls = '<p class="pair-setup-hint">Все выбранные игроки уже объединены в пары.</p>';
   }
@@ -1998,7 +2000,7 @@ function registerServiceWorker() {
 
 function prepareCardForDisplay(card, preferredPlayer) {
   const availablePlayers = getSelectedPlayerObjects();
-  const displayText = card && card.type === "hard_mode"
+  const displayText = card && (card.type === "hard_mode" || card.sourceMode === "hard_mode")
     ? String(card.text || "").replace(/Выбери игрока/gi, "Выбери {randomPlayer.acc}")
     : card.text;
   const templateCard = { ...card, text: displayText };

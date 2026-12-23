@@ -31,6 +31,7 @@ const checks = [
   ["action comes from Hard Mode", /filter\(\(card\) => card\.kind === "action"\)/.test(app)],
   ["Hard Mode action label", /sourceMode: "hard_mode"/.test(app)],
   ["Hard Mode player choice uses partner token", app.includes("Выбери {randomPlayer.acc}")],
+  ["Truth/Action hard tasks also use partner selection", /card.sourceMode === "hard_mode"/.test(app)],
   ["pair setup styles", /pair-setup-box/.test(styles)],
   ["mini-game deck declared", /const MINI_GAME_CARDS_001_035/.test(sourceCards)]
 ];
