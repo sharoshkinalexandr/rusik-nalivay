@@ -10,6 +10,7 @@ const SCREENS = {
 const STORAGE_KEYS = {
   usedCards: "usedCards",
   usedChaosCards: "usedChaosCards",
+  hardStage: "hardStage",
   selectedPlayers: "selectedPlayers",
   customPlayers: "customPlayers",
   selectedGameMode: "selectedGameMode",
@@ -26,7 +27,8 @@ const EXPECTED_CARD_COUNTS = {
   truth: 60,
   never: 40,
   mini_game: 35,
-  chaos: 15
+  chaos: 15,
+  hard_mode: 60
 };
 const CARD_TYPES = ["action", "truth", "never", "mini_game", "chaos"];
 const DEFAULT_CUSTOM_GAME_MODE_TYPES = ["action", "truth", "never", "mini_game"];
@@ -37,6 +39,7 @@ const GAME_MODE_ORDER = [
   "never_only",
   "mini_games_only",
   "chaos_only",
+  "hard_mode",
   "custom"
 ];
 const GAME_MODES = {
@@ -99,6 +102,13 @@ const GAME_MODES = {
       chaos: 100
     }
   },
+  hard_mode: {
+    id: "hard_mode",
+    title: "Жёсткий режим",
+    description: "60 карточек в пяти ступенях с постепенным повышением интенсивности.",
+    cardTypes: ["hard_mode"],
+    weights: { hard_mode: 100 }
+  },
   custom: {
     id: "custom",
     title: "Свой набор",
@@ -129,7 +139,8 @@ const DEFAULT_STATS = {
   truth: 0,
   never: 0,
   mini_game: 0,
-  chaos: 0
+  chaos: 0,
+  hard_mode: 0
 };
 
 const app = document.getElementById("app");
@@ -137,6 +148,7 @@ const app = document.getElementById("app");
 let state = {
   usedCards: [],
   usedChaosCards: [],
+  hardStage: 1,
   selectedPlayers: [],
   selectedGameMode: "all",
   customGameModeTypes: [...DEFAULT_CUSTOM_GAME_MODE_TYPES],
@@ -375,6 +387,12 @@ function renderGameScreen(card) {
   const remaining = getRemainingMainCardsCount();
   const shown = getCurrentModeUsedCardsCount();
   const total = getCurrentModeTotalCards();
+  const cardKindLabel = card.kind
+    ? (CARD_TYPE_LABELS[card.kind] || card.kind)
+    : (CARD_TYPE_LABELS[card.type] || card.type);
+  const stageLabel = card.stage
+    ? ` · Ступень ${card.stage}: ${getHardStageName(card.stage)}`
+    : "";
 
   app.innerHTML = `
     <section class="screen">
@@ -402,7 +420,7 @@ function renderGameScreen(card) {
           </div>
         </div>
         <div>
-          <div class="card-type">${escapeHtml(CARD_TYPE_LABELS[card.type] || card.type)}</div>
+          <div class="card-type">${escapeHtml(`${cardKindLabel}${stageLabel}`)}</div>
           <h1 class="card-title">${escapeHtml(card.title)}</h1>
         </div>
         ${renderDrinkNotice(card)}
@@ -458,6 +476,51 @@ function renderPenaltyScreen(card) {
   document.getElementById("completePenaltyButton").addEventListener("click", completePenalty);
   document.getElementById("nextPenaltyButton").addEventListener("click", showNextCard);
   wireTimerControls(card);
+}
+
+function renderHardStageCompleteScreen() {
+  closeMenu();
+  pauseTimer();
+  currentScreen = SCREENS.FINISHED;
+
+  const stage = getHardStage();
+  const stageName = getHardStageName(stage);
+  const nextStage = stage + 1;
+  const nextStageName = getHardStageName(nextStage);
+  const total = getCurrentModeTotalCards();
+  const shown = getCurrentModeUsedCardsCount();
+
+  app.innerHTML = `
+    <section class="screen">
+      <div class="empty-state">
+        <p class="card-type">Жёсткий режим · ступень ${stage} из 5</p>
+        <h1>«${escapeHtml(stageName)}» завершена</h1>
+        <p class="subtitle">Все ${total} карточек ступени сыграны. Следующая ступень усилит откровенность и близость.</p>
+      </div>
+      <div class="stat">
+        <span>Карточки этой ступени</span>
+        <strong>${shown} / ${total}</strong>
+      </div>
+      <div class="button-row">
+        <button class="primary" id="nextHardStageButton" type="button">Перейти к ступени ${nextStage} — ${escapeHtml(nextStageName)}</button>
+        <button class="secondary" id="repeatHardStageButton" type="button">Повторить эту ступень</button>
+        <button class="ghost" id="chooseModeButton" type="button">Выбрать другой режим</button>
+      </div>
+    </section>
+  `;
+
+  document.getElementById("nextHardStageButton").addEventListener("click", () => {
+    state.hardStage = nextStage;
+    saveGameState();
+    showNextCard();
+  });
+  document.getElementById("repeatHardStageButton").addEventListener("click", () => {
+    const stageIds = getCurrentModeCardIds();
+    state.usedCards = getUsedCards().filter(cardId => !stageIds.has(cardId));
+    saveGameState();
+    showNextCard();
+  });
+  document.getElementById("chooseModeButton").addEventListener("click", renderPlayersScreen);
 }
 
 function renderFinishedScreen() {
@@ -1253,7 +1316,12 @@ function selectCardTypeForMode() {
 
 function getAvailableCards(type) {
   const used = getUsedCards();
-  return (GAME_CARDS[type] || []).filter((card) => !used.includes(card.id));
+  const cards = GAME_CARDS[type] || [];
+
+  if (type === "hard_mode") {
+    return cards.filter((card) => card.stage === getHardStage() && !used.includes(card.id));
+  }
+  return cards.filter((card) => !used.includes(card.id));
 }
 
 function pickNextCard() {
@@ -1295,6 +1363,12 @@ function getCurrentModeCardIds() {
   const mode = getActiveGameMode();
   const activeCardIds = new Set();
 
+  if (mode.id === "hard_mode") {
+    (GAME_CARDS.hard_mode || [])
+      .filter(card => card.stage === getHardStage())
+      .forEach(card => activeCardIds.add(card.id));
+    return activeCardIds;
+  }
   mode.cardTypes.forEach((type) => {
     const cards = GAME_CARDS[type] || [];
     cards.forEach((card) => activeCardIds.add(card.id));
@@ -1320,7 +1394,11 @@ function showNextCard() {
   const rawCard = pickNextCard();
 
   if (!rawCard) {
-    renderFinishedScreen();
+    if (getActiveGameMode().id === "hard_mode" && getHardStage() < 5) {
+      renderHardStageCompleteScreen();
+    } else {
+      renderFinishedScreen();
+    }
     return;
   }
 
@@ -1492,6 +1570,7 @@ function vibrateOnTimerEnd() {
 function saveGameState() {
   writeStorage(STORAGE_KEYS.usedCards, state.usedCards);
   writeStorage(STORAGE_KEYS.usedChaosCards, state.usedChaosCards);
+  writeStorage(STORAGE_KEYS.hardStage, getHardStage());
   writeStorage(STORAGE_KEYS.selectedPlayers, state.selectedPlayers);
   writeStorage(STORAGE_KEYS.activePlayerTurnIndex, getActivePlayerTurnIndex());
   try {
@@ -1504,11 +1583,28 @@ function saveGameState() {
   writeStorage(STORAGE_KEYS.storageVersion, STORAGE_VERSION);
 }
 
+function normalizeHardStage(value) {
+  const stage = Number(value);
+  return Number.isInteger(stage) && stage >= 1 && stage <= 5 ? stage : 1;
+}
+
+function getHardStage() {
+  return normalizeHardStage(state.hardStage);
+}
+
+function getHardStageName(stage = getHardStage()) {
+  const names = window.HARD_MODE_STAGE_NAMES || {
+    1: "Искра", 2: "Раздевание", 3: "Сближение", 4: "Интим", 5: "Разврат"
+  };
+  return names[stage] || `Ступень ${stage}`;
+}
+
 function loadGameState() {
   const selectedPlayers = normalizeSelectedPlayers(readStorage(STORAGE_KEYS.selectedPlayers, []));
   const selectedGameMode = getSavedSelectedGameMode();
   const customGameModeTypes = getSavedCustomGameModeTypes();
   const activePlayerTurnIndex = loadActivePlayerTurnIndex();
+  const hardStage = normalizeHardStage(readStorage(STORAGE_KEYS.hardStage, 1));
   const storedVersion = readStorage(STORAGE_KEYS.storageVersion, null);
 
   if (storedVersion !== STORAGE_VERSION) {
@@ -1519,6 +1615,7 @@ function loadGameState() {
       selectedGameMode,
       customGameModeTypes,
       activePlayerTurnIndex,
+      hardStage,
       gameStats: { ...DEFAULT_STATS }
     };
     normalizeActivePlayerTurnIndex(false);
@@ -1533,6 +1630,7 @@ function loadGameState() {
     selectedGameMode,
     customGameModeTypes,
     activePlayerTurnIndex,
+    hardStage,
     gameStats: {
       ...DEFAULT_STATS,
       ...readStorage(STORAGE_KEYS.gameStats, {})
@@ -1778,6 +1876,7 @@ function incrementStats(type) {
 function resetHistoryOnly() {
   state.usedCards = [];
   state.usedChaosCards = [];
+  state.hardStage = 1;
   state.gameStats = { ...DEFAULT_STATS };
   saveGameState();
 }
@@ -1793,6 +1892,9 @@ function getRemainingMainCardsCount() {
 function getCurrentModeTotalCards() {
   const mode = getActiveGameMode();
 
+  if (mode.id === "hard_mode") {
+    return (GAME_CARDS.hard_mode || []).filter(card => card.stage === getHardStage()).length;
+  }
   return mode.cardTypes.reduce((sum, type) => {
     const cards = GAME_CARDS[type] || [];
     return sum + cards.length;
@@ -1879,6 +1981,7 @@ function renderStatsList() {
       <li><span>Я никогда не</span><strong>${stats.never}</strong></li>
       <li><span>Мини-игры</span><strong>${stats.mini_game}</strong></li>
       <li><span>Штрафы</span><strong>${stats.chaos}</strong></li>
+      <li><span>Жёсткий режим</span><strong>${stats.hard_mode}</strong></li>
     </ul>
   `;
 }
