@@ -661,11 +661,16 @@ function renderPenaltyScreen(card) {
   currentPenaltyCard = card;
   setupTimerForCard(card);
 
+  const isPairTask = Boolean(card.isPairTask && Array.isArray(card.activeParticipants) && card.activeParticipants.length > 1);
+  const participantNames = Array.isArray(card.activeParticipants) && card.activeParticipants.length
+    ? card.activeParticipants.join(" + ")
+    : card.activePlayer;
+
   app.innerHTML = `
     <section class="screen">
       <div class="topline">
         <span>Отказ засчитан</span>
-        <span>${escapeHtml(card.activePlayer)}</span>
+        <span>${escapeHtml(isPairTask ? "Участники: " + participantNames : card.activePlayer)}</span>
       </div>
       <article class="card-shell penalty" id="activeCard">
         <div>
@@ -1114,7 +1119,7 @@ function getRandomTwoPlayers(currentPlayer, availablePlayers = getSelectedPlayer
 function cardNeedsPair(card) {
   const text = card && typeof card.text === "string" ? card.text : "";
   return text.includes("{randomPlayer") ||
-    /выбери игрока|выберите пару|компания выбирает пару|компания выбирает двух девушек|выбранным игроком/i.test(text);
+    /выбери игрока|выбери человека|выберите пару|компания выбирает пару|компания выбирает двух девушек|компания выбирает тебе человека|компания выбирает одного человека|выбранным игроком|выбранного человека|человека справа/i.test(text);
 }
 
 function cardRequiresFemalePair(card) {
@@ -1999,13 +2004,22 @@ function registerServiceWorker() {
 function prepareCardForDisplay(card, preferredPlayer) {
   const availablePlayers = getSelectedPlayerObjects();
   const isHardModeCard = card && (card.type === "hard_mode" || card.sourceMode === "hard_mode");
-  const displayText = isHardModeCard
-    ? String(card.text || "")
-      .replace(/Выбери игрока/gi, "Выбери {randomPlayer.acc}")
-      .replace(/Компания выбирает пару\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
-      .replace(/Выберите пару\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
-      .replace(/Компания выбирает двух девушек\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
-    : String(card && card.text || "");
+  let displayText = String(card && card.text || "")
+    .replace(/Выбери игрока/gi, "Выбери {randomPlayer.acc}")
+    .replace(/Выбери одного человека/gi, "Выбери {randomPlayer.acc}")
+    .replace(/Выбери человека/gi, "Выбери {randomPlayer.acc}")
+    .replace(/Компания выбирает тебе человека/gi, "тебе выпадает {randomPlayer.acc}")
+    .replace(/Компания выбирает одного человека/gi, "тебе выпадает {randomPlayer.acc}")
+    .replace(/выбранным игроком/gi, "{randomPlayer.inst}")
+    .replace(/выбранного человека/gi, "{randomPlayer.gen}")
+    .replace(/человека справа/gi, "{randomPlayer.gen}");
+
+  if (isHardModeCard) {
+    displayText = displayText
+      .replace(/Компания выбирает пару\\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
+      .replace(/Выберите пару\\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
+      .replace(/Компания выбирает двух девушек\\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.");
+  }
   const templateCard = { ...card, text: displayText };
   const isPairTask = cardNeedsPair(templateCard);
   const selectedPair = isPairTask
