@@ -595,6 +595,11 @@ function renderGameScreen(card) {
   const cardKindLabel = card.kind
     ? (CARD_TYPE_LABELS[card.kind] || card.kind)
     : (CARD_TYPE_LABELS[card.type] || card.type);
+  const isPairTask = Boolean(card.isPairTask && Array.isArray(card.activeParticipants) && card.activeParticipants.length > 1);
+  const participantNames = Array.isArray(card.activeParticipants) && card.activeParticipants.length
+    ? card.activeParticipants.join(" + ")
+    : card.activePlayer;
+  const participantLabel = isPairTask ? "Участники задания" : "Активный игрок";
   const stageLabel = card.stage
     ? ` · Ступень ${card.stage}: ${getHardStageName(card.stage)}`
     : (card.sourceMode === "hard_mode" ? " · Жёсткая колода" : "");
@@ -616,8 +621,8 @@ function renderGameScreen(card) {
             <strong>${remaining}</strong>
           </div>
           <div class="stat">
-            <span>Активный игрок</span>
-            <strong>${escapeHtml(card.activePlayer)}</strong>
+            <span>${escapeHtml(participantLabel)}</span>
+            <strong>${escapeHtml(participantNames)}</strong>
           </div>
           <div class="stat">
             <span>Ход игрока</span>
@@ -1107,77 +1112,128 @@ function getRandomTwoPlayers(currentPlayer, availablePlayers = getSelectedPlayer
 }
 
 function cardNeedsPair(card) {
-  return Boolean(card && typeof card.text === "string" && card.text.includes("{randomPlayer"));
+  const text = card && typeof card.text === "string" ? card.text : "";
+  return text.includes("{randomPlayer") ||
+    /выбери игрока|выберите пару|компания выбирает пару|компания выбирает двух девушек|выбранным игроком/i.test(text);
 }
 
-function selectPairForCard(availablePlayers) {
+function cardRequiresFemalePair(card) {
+  return Boolean(card && typeof card.text === "string" &&
+    /компания выбирает двух девушек/i.test(card.text));
+}
+
+function getPairKey(firstId, secondId) {
+  return [String(firstId), String(secondId)].sort().join("::");
+}
+
+function selectPairForCard(availablePlayers, options = {}) {
   const players = Array.isArray(availablePlayers) ? availablePlayers.filter(Boolean) : [];
 
   if (players.length < 2) {
     return {
       player: players[0] || null,
-      randomPlayer: players[0] || null
+      randomPlayer: players[0] || null,
+      selectionType: "fallback"
     };
   }
 
-  const orderedPairs = [];
+  const allowRareLeraMalePair = Math.random() < 0.01;
+  const candidatePairs = [];
 
-  players.forEach((first) => {
-    players.forEach((second) => {
-      if (first.id === second.id) {
-        return;
+  for (let firstIndex = 0; firstIndex < players.length; firstIndex += 1) {
+    for (let secondIndex = firstIndex + 1; secondIndex < players.length; secondIndex += 1) {
+      const first = players[firstIndex];
+      const second = players[secondIndex];
+
+      if (!isPairAllowedByLeraRule(first, second, allowRareLeraMalePair)) {
+        continue;
       }
 
-      orderedPairs.push({
-        player: first,
-        randomPlayer: second,
+      candidatePairs.push({
+        first,
+        second,
         category: getPairCategory(first, second),
-        isRareLeraMalePair: isRareLeraMalePair(first, second)
+        key: getPairKey(first.id, second.id)
       });
-    });
-  });
+    }
+  }
 
-  const allowRareLeraMalePair = Math.random() < 0.01;
-  const filteredPairs = orderedPairs.filter((pair) => (
-    pair.isRareLeraMalePair ? allowRareLeraMalePair : true
+  const pairs = candidatePairs.length
+    ? candidatePairs
+    : players.flatMap((first, index) => players.slice(index + 1).map((second) => ({
+        first,
+        second,
+        category: getPairCategory(first, second),
+        key: getPairKey(first.id, second.id)
+      })));
+
+  const femalePairs = pairs.filter((pair) => pair.category === "female_female");
+  const fixedPairKeys = new Set(getActivePlayerPairs().map((pair) => (
+    getPairKey(pair.firstId, pair.secondId)
+  )));
+  const fixedPairs = pairs.filter((pair) => (
+    pair.category !== "female_female" && fixedPairKeys.has(pair.key)
   ));
-  const pairs = filteredPairs.length > 0 ? filteredPairs : orderedPairs;
-  const femaleFemalePairs = pairs.filter((pair) => pair.category === "female_female");
-  const mixedPairs = pairs.filter((pair) => pair.category === "mixed");
-  const maleMalePairs = pairs.filter((pair) => pair.category === "male_male");
-  const categoryWeights = [];
+  const randomPairs = pairs.filter((pair) => (
+    pair.category !== "female_female" && !fixedPairKeys.has(pair.key)
+  ));
 
-  if (femaleFemalePairs.length > 0) {
-    categoryWeights.push({
+  let selectedCategory;
+  if (options.femaleOnly && femalePairs.length > 0) {
+    selectedCategory = {
       category: "female_female",
-      weight: 60,
-      pairs: femaleFemalePairs
-    });
+      pairs: femalePairs
+    };
+  } else {
+    const categoryWeights = [];
+
+    if (femalePairs.length > 0) {
+      categoryWeights.push({
+        category: "female_female",
+        weight: 70,
+        pairs: femalePairs
+      });
+    }
+
+    if (fixedPairs.length > 0) {
+      categoryWeights.push({
+        category: "fixed_pair",
+        weight: 25,
+        pairs: fixedPairs
+      });
+    }
+
+    if (randomPairs.length > 0) {
+      categoryWeights.push({
+        category: "random",
+        weight: 5,
+        pairs: randomPairs
+      });
+    }
+
+    selectedCategory = getWeightedRandomCategory(categoryWeights);
   }
 
-  if (mixedPairs.length > 0) {
-    categoryWeights.push({
-      category: "mixed",
-      weight: 30,
-      pairs: mixedPairs
-    });
+  const selectedPair = selectedCategory
+    ? getRandomArrayItem(selectedCategory.pairs)
+    : getRandomArrayItem(pairs);
+
+  if (!selectedPair) {
+    return {
+      player: players[0],
+      randomPlayer: players[1],
+      selectionType: "fallback"
+    };
   }
 
-  if (maleMalePairs.length > 0) {
-    categoryWeights.push({
-      category: "male_male",
-      weight: 10,
-      pairs: maleMalePairs
-    });
-  }
-
-  const selectedCategory = getWeightedRandomCategory(categoryWeights);
-  const selectedPair = selectedCategory ? getRandomArrayItem(selectedCategory.pairs) : null;
-  const fallbackPair = getRandomArrayItem(pairs);
+  const [player, randomPlayer] = Math.random() < 0.5
+    ? [selectedPair.first, selectedPair.second]
+    : [selectedPair.second, selectedPair.first];
 
   return {
-    player: (selectedPair && selectedPair.player) || (fallbackPair && fallbackPair.player) || players[0],
-    randomPlayer: (selectedPair && selectedPair.randomPlayer) || (fallbackPair && fallbackPair.randomPlayer) || players[1] || players[0]
+    player,
+    randomPlayer,
+    selectionType: selectedCategory ? selectedCategory.category : "random"
   };
 }
 
@@ -2001,14 +2057,24 @@ function registerServiceWorker() {
 
 function prepareCardForDisplay(card, preferredPlayer) {
   const availablePlayers = getSelectedPlayerObjects();
-  const displayText = card && (card.type === "hard_mode" || card.sourceMode === "hard_mode")
-    ? String(card.text || "").replace(/Выбери игрока/gi, "Выбери {randomPlayer.acc}")
-    : card.text;
+  const isHardModeCard = card && (card.type === "hard_mode" || card.sourceMode === "hard_mode");
+  const displayText = isHardModeCard
+    ? String(card.text || "")
+      .replace(/Выбери игрока/gi, "Выбери {randomPlayer.acc}")
+      .replace(/Компания выбирает пару\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
+      .replace(/Выберите пару\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
+      .replace(/Компания выбирает двух девушек\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
+    : String(card && card.text || "");
   const templateCard = { ...card, text: displayText };
-  const activePlayer = getPlayerByReference(preferredPlayer) || getRandomPlayer(availablePlayers);
-  const randomPlayer = cardNeedsPair(templateCard)
-    ? selectPartnerForActivePlayer(activePlayer, availablePlayers)
-    : getRandomOtherPlayer(activePlayer, availablePlayers);
+  const isPairTask = cardNeedsPair(templateCard);
+  const selectedPair = isPairTask
+    ? selectPairForCard(availablePlayers, { femaleOnly: cardRequiresFemalePair(card) })
+    : null;
+  const activePlayer = (selectedPair && selectedPair.player) ||
+    getPlayerByReference(preferredPlayer) ||
+    getRandomPlayer(availablePlayers);
+  const randomPlayer = (selectedPair && selectedPair.randomPlayer) ||
+    getRandomOtherPlayer(activePlayer, availablePlayers);
 
   const randomPlayer2 = getRandomThirdPlayer(activePlayer, randomPlayer, availablePlayers);
   currentPlayer = activePlayer;
@@ -2024,6 +2090,10 @@ function prepareCardForDisplay(card, preferredPlayer) {
     ...card,
     activePlayer: activePlayer.nom,
     activePlayerId: activePlayer.id,
+    isPairTask,
+    activeParticipants: isPairTask
+      ? [activePlayer.nom, randomPlayer.nom]
+      : [activePlayer.nom],
     resolvedText
   };
 }
