@@ -18,7 +18,7 @@ const checks = [
   ["stage reset", /state\.hardStage = 1/.test(app)],
   ["card kind visible", /cardKindLabel/.test(app)],
   ["hard-mode script order", /cards\.js[\s\S]*hard-mode\.js[\s\S]*app\.js/.test(index)],
-  ["PWA cache version", /CACHE_NAME = "rusik-nalivay-v12"/.test(worker)],
+  ["PWA cache version", /CACHE_NAME = "rusik-nalivay-v13"/.test(worker)],
   ["PWA app shell", /\.\/hard-mode\.js/.test(worker)],
   ["deck attached to GAME_CARDS", /GAME_CARDS\.hard_mode = cards/.test(cards)],
   ["legacy all-mode excludes hard deck", /id: "all"[\s\S]*cardTypes: \["action", "truth", "never", "mini_game", "chaos"\]/.test(app)],
