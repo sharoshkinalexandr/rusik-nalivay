@@ -74,6 +74,7 @@ const result = vm.runInContext(`
     choosePlayerCard,
     chaosPairCard,
     chaosRightCard,
+    chaosRightTargetForm: getPlayerForms(chaosRightCard.activeParticipants[1]).gen,
     phraseOnlyCardDetected
   };
 })()
@@ -108,7 +109,7 @@ for (const name of result.chaosPairCard.activeParticipants) {
   assert.ok(result.chaosPairCard.resolvedText.includes(name), "chaos pair names must appear in penalty text");
 }
 assert.equal(result.chaosRightCard.isPairTask, true, "right-side person prompts must be assigned as pair tasks");
-assert.ok(result.chaosRightCard.resolvedText.includes(result.chaosRightCard.activeParticipants[1]),
+assert.ok(result.chaosRightCard.resolvedText.includes(result.chaosRightTargetForm),
   "right-side person placeholder must resolve to the assigned second participant");
 assert.equal(result.phraseOnlyCardDetected, true,
   "a task mentioning a selected player without a token must still be recognized as a pair task");
