@@ -34,13 +34,13 @@ const checks = [
   ["Truth/Action hard tasks also use partner selection", /card.sourceMode === "hard_mode"/.test(app)],
   ["pair setup styles", /pair-setup-box/.test(styles)],
   ["mini-game deck declared", /const MINI_GAME_CARDS_001_035/.test(sourceCards)],
-  ["custom set allows hard mode", /const CARD_TYPES = \\["action", "truth", "never", "mini_game", "chaos", "hard_mode"\\]/.test(app)],
+  ["custom set allows hard mode", app.includes('const CARD_TYPES = ["action", "truth", "never", "mini_game", "chaos", "hard_mode"];')],
   ["custom set shows hard mode option", /type: "hard_mode", title: "Жёсткий режим"/.test(app)],
-  ["hard mode only uses stages in standalone mode", /type === "hard_mode" && getActiveGameMode\\(\\).id === "hard_mode"/.test(app)],
+  ["hard mode only uses stages in standalone mode", app.includes('type === "hard_mode" && getActiveGameMode().id === "hard_mode"')],
   ["player avatar icons", /player-avatar-symbol/.test(app)],
   ["custom player delete UI removed", !app.includes("reset-custom-players-button") && !app.includes("data-player-id")],
   ["custom player storage note", /localStorage/.test(app) && /очищены данные сайта/.test(app)],
-  ["permanent Alan and Liza added", /id: "alan"[\\s\\S]*id: "liza"/.test(sourceCards)]
+  ["permanent Alan and Liza added", sourceCards.includes('id: "alan"') && sourceCards.includes('id: "liza"')]
 ];
 for (const [label, passed] of checks) {
   console.log(`${passed ? "PASS" : "FAIL"}  ${label}`);
