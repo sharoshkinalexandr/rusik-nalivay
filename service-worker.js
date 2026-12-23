@@ -1,9 +1,10 @@
-const CACHE_NAME = "rusik-nalivay-v9";
+const CACHE_NAME = "rusik-nalivay-v10";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./cards.js",
+  "./hard-mode.js",
   "./app.js",
   "./manifest.json",
   "./icons/icon-192.png",

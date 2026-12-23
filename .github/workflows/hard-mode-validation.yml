@@ -1,0 +1,32 @@
+name: Hard Mode validation
+
+on:
+  push:
+    branches:
+      - feature/hard-mode-60-cards
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check cards.js
+          node --check hard-mode.js
+      - name: Test Hard Mode deck
+        run: node test-hard-mode.js
+      - name: Verify integration
+        run: node verify-hard-mode-integration.js
