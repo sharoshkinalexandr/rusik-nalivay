@@ -2016,9 +2016,9 @@ function prepareCardForDisplay(card, preferredPlayer) {
 
   if (isHardModeCard) {
     displayText = displayText
-      .replace(/Компания выбирает пару\\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
-      .replace(/Выберите пару\\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
-      .replace(/Компания выбирает двух девушек\\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.");
+      .replace(/Компания выбирает пару\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
+      .replace(/Выберите пару\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.")
+      .replace(/Компания выбирает двух девушек\./gi, "Участники задания: {player.nom} и {randomPlayer.nom}.");
   }
   const templateCard = { ...card, text: displayText };
   const isPairTask = cardNeedsPair(templateCard);
