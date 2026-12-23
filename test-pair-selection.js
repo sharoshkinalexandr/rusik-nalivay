@@ -51,6 +51,16 @@ const result = vm.runInContext(`
     type: "hard_mode",
     text: "Выбери игрока и скажи ему комплимент."
   }, "rusik");
+  const chaosPairCard = prepareCardForDisplay({
+    id: "chaos_pair_test",
+    type: "chaos",
+    text: "{player.nom}, компания выбирает одного человека. Ты должен поцеловать его в щёку."
+  }, "rusik");
+  const chaosRightCard = prepareCardForDisplay({
+    id: "chaos_right_test",
+    type: "chaos",
+    text: "{player.nom}, держи руку на колене человека справа."
+  }, "rusik");
   const phraseOnlyCardDetected = cardNeedsPair({
     text: "Сними одну вещь и обменяйся ею с выбранным игроком."
   });
@@ -62,6 +72,8 @@ const result = vm.runInContext(`
     pairCard,
     femaleCard,
     choosePlayerCard,
+    chaosPairCard,
+    chaosRightCard,
     phraseOnlyCardDetected
   };
 })()
@@ -91,6 +103,13 @@ assert.equal(result.femaleCard.activeParticipants.every(name =>
 assert.equal(result.choosePlayerCard.isPairTask, true, "choose-player hard-mode task must be paired");
 assert.ok(result.choosePlayerCard.resolvedText.includes("Выбери "),
   "choose-player text must be converted to an assigned participant");
+assert.equal(result.chaosPairCard.isPairTask, true, "person-selected chaos penalties must assign a second participant");
+for (const name of result.chaosPairCard.activeParticipants) {
+  assert.ok(result.chaosPairCard.resolvedText.includes(name), "chaos pair names must appear in penalty text");
+}
+assert.equal(result.chaosRightCard.isPairTask, true, "right-side person prompts must be assigned as pair tasks");
+assert.ok(result.chaosRightCard.resolvedText.includes(result.chaosRightCard.activeParticipants[1]),
+  "right-side person placeholder must resolve to the assigned second participant");
 assert.equal(result.phraseOnlyCardDetected, true,
   "a task mentioning a selected player without a token must still be recognized as a pair task");
 
