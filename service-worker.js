@@ -1,4 +1,4 @@
-const CACHE_NAME = "rusik-nalivay-v12";
+const CACHE_NAME = "rusik-nalivay-v13";
 const APP_SHELL = [
   "./",
   "./index.html",
