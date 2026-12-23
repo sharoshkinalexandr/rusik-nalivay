@@ -43,7 +43,7 @@ const checks = [
   ["custom set allows hard mode", app.includes('const CARD_TYPES = ["action", "truth", "never", "mini_game", "chaos", "hard_mode"];')],
   ["custom set shows hard mode option", /type: "hard_mode", title: "Жёсткий режим"/.test(app)],
   ["hard mode only uses stages in standalone mode", app.includes('type === "hard_mode" && getActiveGameMode().id === "hard_mode"')],
-  ["player avatar icons", /player-avatar-symbol/.test(app)],
+  ["player list shows names without avatar icons", /player-name/.test(app) && !app.includes("player-avatar") && !styles.includes("player-avatar")],
   ["custom player delete UI removed", !app.includes("reset-custom-players-button") && !app.includes("data-player-id")],
   ["custom player storage note", /localStorage/.test(app) && /очищены данные сайта/.test(app)],
   ["permanent Alan and Liza added", sourceCards.includes('id: "alan"') && sourceCards.includes('id: "liza"')]
