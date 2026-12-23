@@ -636,3 +636,92 @@ button:disabled {
     font-size: 1.22rem;
   }
 }
+
+
+.pair-setup-box {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pair-setup-box h3 {
+  margin: 0;
+  font-size: 1.12rem;
+}
+
+.pair-setup-box p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.pair-setup-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pair-setup-controls label {
+  display: grid;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.pair-setup-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.pair-setup-controls option {
+  color: #111111;
+}
+
+.pair-add-button {
+  min-height: 44px;
+}
+
+.pair-setup-hint {
+  padding: 8px 0;
+}
+
+.player-pairs-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.player-pair-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(224, 177, 92, 0.28);
+  border-radius: var(--radius);
+  background: rgba(224, 177, 92, 0.07);
+}
+
+.player-pair-item strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .pair-setup-controls {
+    grid-template-columns: 1fr;
+  }
+}
