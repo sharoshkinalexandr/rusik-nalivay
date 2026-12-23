@@ -725,3 +725,21 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+.player-check { gap: 10px; }
+.player-check .player-avatar {
+  position: relative; display: inline-flex; width: 42px; height: 42px; min-width: 42px;
+  align-items: center; justify-content: center; overflow: visible;
+  border: 1px solid rgba(255,255,255,0.22); border-radius: 50%;
+  color: #fff; font-size: 1rem; font-weight: 900; line-height: 1;
+}
+.player-avatar.male { background: linear-gradient(145deg, #356c91, #1d3858); }
+.player-avatar.female { background: linear-gradient(145deg, #a44778, #532b62); }
+.player-check .player-avatar-initial { overflow: visible; font-size: 1rem; line-height: 1; }
+.player-check .player-avatar-symbol {
+  position: absolute; right: -4px; bottom: -3px; display: flex; width: 17px; height: 17px;
+  align-items: center; justify-content: center; border: 2px solid var(--surface);
+  border-radius: 50%; background: #17171f; color: #f5f0ff; font-size: 0.68rem; line-height: 1;
+}
+.player-check .player-name { min-width: 0; overflow-wrap: anywhere; }
+.player-storage-note { margin: 0; color: var(--muted); font-size: 0.78rem; line-height: 1.35; }

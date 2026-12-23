@@ -32,7 +32,7 @@ const EXPECTED_CARD_COUNTS = {
   chaos: 15,
   hard_mode: 60
 };
-const CARD_TYPES = ["action", "truth", "never", "mini_game", "chaos"];
+const CARD_TYPES = ["action", "truth", "never", "mini_game", "chaos", "hard_mode"];
 const DEFAULT_CUSTOM_GAME_MODE_TYPES = ["action", "truth", "never", "mini_game"];
 const GAME_MODE_ORDER = [
   "all",
@@ -124,7 +124,8 @@ const CARD_TYPE_OPTIONS = [
   { type: "truth", title: "Правда" },
   { type: "never", title: "Я никогда не..." },
   { type: "mini_game", title: "Мини-игры" },
-  { type: "chaos", title: "Хаос" }
+  { type: "chaos", title: "Хаос" },
+  { type: "hard_mode", title: "Жёсткий режим" }
 ];
 const TIMER_SOUND_FILE = "./sounds/timer-end.mp3";
 const TIMER_END_VIBRATION = [300, 150, 300, 150, 500];
@@ -251,17 +252,21 @@ function renderPlayersScreen() {
 
   refreshPlayers(false);
   const savedPlayers = new Set(getSelectedPlayers());
-  const playerItems = getAllPlayers().map((player) => `
-    <div class="player-option">
-      <label class="player-check">
-        <input type="checkbox" name="player" value="${escapeHtml(player.id)}" ${savedPlayers.has(player.id) ? "checked" : ""}>
-        <span>${escapeHtml(player.nom)}</span>
-      </label>
-      ${player.isCustom ? `
-        <button class="remove-player-button" type="button" data-player-id="${escapeHtml(player.id)}">Удалить</button>
-      ` : ""}
-    </div>
-  `).join("");
+  const playerItems = getAllPlayers().map((player) => {
+    const initial = String(player.nom || "?").trim().charAt(0).toUpperCase();
+    const isFemale = player.gender === "female";
+    const genderSymbol = isFemale ? "♀" : "♂";
+    return '<div class="player-option">' +
+      '<label class="player-check">' +
+        '<input type="checkbox" name="player" value="' + escapeHtml(player.id) + '" ' + (savedPlayers.has(player.id) ? "checked" : "") + '>' +
+        '<span class="player-avatar ' + (isFemale ? "female" : "male") + '" aria-hidden="true">' +
+          '<span class="player-avatar-initial">' + escapeHtml(initial) + '</span>' +
+          '<span class="player-avatar-symbol">' + genderSymbol + '</span>' +
+        '</span>' +
+        '<span class="player-name">' + escapeHtml(player.nom) + '</span>' +
+      '</label>' +
+    '</div>';
+  }).join("");
 
   app.innerHTML = `
     <section class="screen">
@@ -281,7 +286,7 @@ function renderPlayersScreen() {
         </select>
         <button id="add-custom-player-button" class="secondary" type="button">Добавить</button>
         <p id="custom-player-message" class="custom-player-message"></p>
-        <button id="reset-custom-players-button" class="ghost" type="button">Сбросить добавленных игроков</button>
+        <p class="player-storage-note">Добавленные игроки сохраняются на этом устройстве, пока не очищены данные сайта.</p>
       </div>
       <div class="pair-setup-box">
         <h3>Закрепить пары</h3>
@@ -359,11 +364,7 @@ function renderPlayersScreen() {
     syncSetupState();
   });
   document.getElementById("add-custom-player-button").addEventListener("click", addCustomPlayer);
-  document.getElementById("reset-custom-players-button").addEventListener("click", resetCustomPlayers);
   pairSetupContent.addEventListener("click", handlePlayerPairSetupClick);
-  document.querySelectorAll(".remove-player-button").forEach((button) => {
-    button.addEventListener("click", () => removeCustomPlayer(button.dataset.playerId));
-  });
   customNameInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -1527,7 +1528,7 @@ function getAvailableCards(type) {
   const used = getUsedCards();
   const cards = GAME_CARDS[type] || [];
 
-  if (type === "hard_mode") {
+  if (type === "hard_mode" && getActiveGameMode().id === "hard_mode") {
     return cards.filter((card) => card.stage === getHardStage() && !used.includes(card.id));
   }
   return cards.filter((card) => !used.includes(card.id));

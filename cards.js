@@ -88,6 +88,26 @@ const DEFAULT_PLAYERS = [
     acc: "Оливию",
     inst: "Оливией",
     prep: "Оливии"
+  },
+  {
+    id: "alan",
+    gender: "male",
+    nom: "Алан",
+    gen: "Алана",
+    dat: "Алану",
+    acc: "Алана",
+    inst: "Аланом",
+    prep: "Алане"
+  },
+  {
+    id: "liza",
+    gender: "female",
+    nom: "Лиза",
+    gen: "Лизы",
+    dat: "Лизе",
+    acc: "Лизу",
+    inst: "Лизой",
+    prep: "Лизе"
   }
 ];
 
